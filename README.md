@@ -28,7 +28,7 @@ pam composer require pushinbr/pam-native-nitro
 
 Nitro is plain PHP on top of the PAM Native core `SQLite` module: no plugin descriptor, no native code of its own, no permissions, no Info.plist keys and nothing to add to `pam-native.json`. Databases live in the app's private storage. It requires `pushinbr/pam-native` `^0.8 || ^0.9 || ^0.10 || ^1.0` and PHP 8.5.
 
-New to PAM? Create a project with `pam init my-app --template native` and run it with `pam mobile dev` (see the [PAM Native overview](https://push-in.github.io/pam-docs/native/overview/)), then come back here. Composer owns the manifest and the lockfile; `pam composer` runs it on PAM's verified PHP runtime. Remove it with `pam composer remove pushinbr/pam-native-nitro`.
+New to PAM? Create a project with `pam init my-app --template native` and run it with `pam mobile dev` (see the [PAM Native overview](https://pamphp.com/native/overview/)), then come back here. Composer owns the manifest and the lockfile; `pam composer` runs it on PAM's verified PHP runtime. Remove it with `pam composer remove pushinbr/pam-native-nitro`.
 
 <a id="quick-example"></a>
 ## <picture><img src=".github/assets/icons/code.svg" width="22" height="22" alt=""></picture> Quick example
@@ -170,9 +170,9 @@ PAM Native Nitro is under active development. The initial API is intentionally s
 - [Architecture](docs/architecture.md)
 - [Benchmark protocol](docs/benchmarks.md)
 - [Example app (offline notes)](example/)
-- [Package guide on pam-docs](https://push-in.github.io/pam-docs/packages/native-nitro/)
-- [PAM Native overview](https://push-in.github.io/pam-docs/native/overview/)
-- [Plugin and native capability model](https://push-in.github.io/pam-docs/native/plugins/)
+- [Package guide on pam-docs](https://pamphp.com/packages/native-nitro/)
+- [PAM Native overview](https://pamphp.com/native/overview/)
+- [Plugin and native capability model](https://pamphp.com/native/plugins/)
 - [Changelog](CHANGELOG.md)
 - [Report an issue](https://github.com/push-in/pam-native-nitro/issues)
 
@@ -190,6 +190,6 @@ PAM runs PHP natively on servers, desktops and phones. This repository is one pi
 | --- | --- | --- | --- |
 | the runtime and CLI | native desktop apps in PHP | native Android and iOS apps in PHP | every official package and plugin |
 
-<sub>Docs: [push-in.github.io/pam-docs](https://push-in.github.io/pam-docs/introduction/) · [Issues](https://github.com/push-in/pam-native-nitro/issues)</sub>
+<sub>Docs: [pamphp.com](https://pamphp.com/introduction/) · [Issues](https://github.com/push-in/pam-native-nitro/issues)</sub>
 
 <p align="center"><sub><a href="LICENSE.md">Apache License 2.0</a> · Made in Brazil by Pushin</sub></p>

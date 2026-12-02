@@ -45,10 +45,11 @@
         "benchmark": "php benchmarks/cache.php"
     },
     "support": {
+        "docs": "https://pamphp.com/packages/native-nitro/",
         "issues": "https://github.com/push-in/pam-native-nitro/issues",
         "source": "https://github.com/push-in/pam-native-nitro"
     },
-    "homepage": "https://github.com/push-in/pam-native-nitro",
+    "homepage": "https://pamphp.com/packages/native-nitro/",
     "minimum-stability": "stable",
     "prefer-stable": true
 }
