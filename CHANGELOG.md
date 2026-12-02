@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 - 2026-12-02
+
+- Documentation links point to https://pamphp.com. No code changes.
+
 ## 0.5.4 - 2026-11-17
 
 - Fixed: schema reconciliation on SQLite 3.9 (Android 7.x), which lacks `pragma_table_info()`; Nitro falls back to the stored CREATE TABLE text instead of leaving queries waiting forever.
