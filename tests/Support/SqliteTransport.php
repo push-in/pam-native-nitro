@@ -33,6 +33,15 @@ final class SqliteTransport implements NativeModuleTransport
 
     public PDO $pdo;
 
+    /**
+     * When true, every call still runs on PDO in order but its result is
+     * held until release(), like a native module answering on a later tick.
+     */
+    public bool $deferred = false;
+
+    /** @var list<Closure(): void> */
+    private array $pending = [];
+
     public function __construct()
     {
         $this->pdo = new PDO('sqlite::memory:');
@@ -47,6 +56,14 @@ final class SqliteTransport implements NativeModuleTransport
         string $payload,
         Closure $complete,
     ): void {
+        if ($this->deferred) {
+            $deliver = $complete;
+            $complete = function (ModuleResultStatus $status, string $result) use ($deliver): void {
+                $this->pending[] = static function () use ($deliver, $status, $result): void {
+                    $deliver($status, $result);
+                };
+            };
+        }
         $this->largest = max($this->largest, strlen($payload));
         if (strlen($payload) > self::WIRE_LIMIT) {
             $this->calls[] = ['method' => $method, 'sql' => '', 'bytes' => strlen($payload)];
@@ -129,6 +146,22 @@ final class SqliteTransport implements NativeModuleTransport
     public function forgetCalls(): void
     {
         $this->calls = [];
+    }
+
+    /**
+     * Delivers the held results in call order, including the ones of calls
+     * made by the callbacks being delivered. Returns how many were delivered.
+     */
+    public function release(): int
+    {
+        $delivered = 0;
+        while ($this->pending !== []) {
+            $next = array_shift($this->pending);
+            $next();
+            ++$delivered;
+        }
+
+        return $delivered;
     }
 
     /** @return list<string> */

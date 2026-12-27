@@ -33,7 +33,7 @@ arguments: set properties after `new`.
 
 Attributes: `#[PrimaryKey]` (exactly one), `#[Field(?string $name = null, bool $indexed = false, bool $nullable = false)]`,
 `#[Children(string $model, string $foreignKey)]` on a `ChildrenRelation`
-property (`get(Closure(list<Model>))`). Supported property types: `string`,
+property (`get(Closure(list<Model>))`, `watch(Closure(list<Model>), ?Closure $failure = null): Watch`). Supported property types: `string`,
 `int`, `float`, `bool`, their nullable forms and int-backed enums (stored as
 integers). `ColumnType`: `Integer = 1`, `Real`, `Text`, `Blob`.
 
@@ -45,10 +45,22 @@ and each column of a list, appends a sort key after the previous ones),
 `latest(string $column = 'created_at')` (appends a descending key),
 `limit(int $limit)` (clamped to
 1–1000), `get(Closure(list<Model>) $callback, ?Closure $failure = null)`,
-`first(Closure(?Model) $callback, ?Closure $failure = null)`, `model()`,
+`first(Closure(?Model) $callback, ?Closure $failure = null)`,
+`watch(Closure(list<Model>) $callback, ?Closure $failure = null): Watch`, `model()`,
 `maxRows()`, `toSql()`. Unknown or repeated sort columns throw. End the sort
 with a unique column when rows can tie: upserts re-insert rows, so rowid and
 insertion order are not stable.
+
+## `Watch` (live query)
+
+Returned by `Query::watch()`: runs the query now and again after every
+committed Nitro write to the model's table, at most one run in flight, and
+calls back only when the rows differ from the last delivery (failures go to
+`$failure` or `Nitro::onFailure()`, and the watch keeps running).
+Implements `Pam\Native\Disposable`: `dispose()` (idempotent) stops it,
+`disposed(): bool`. Writes made through `Connection` notify it after the
+commit; raw SQL whose table cannot be read from the statement notifies every
+live query of the database. See [Live queries](../README.md#live-queries).
 
 ## `Batch`
 
@@ -64,7 +76,8 @@ at most 10000 statements.
 `query(string $sql, array $arguments, Closure(list<array>) $callback, ?Closure $failure = null, ?array $columns = null)`,
 `executeMany(string $sql, array $argumentSets, …)`,
 `transaction(array $statements, …)`, `attempt(string $sql, Closure $callback, Closure $failure)`.
-Raw SQL is 1 byte–1 MiB per statement.
+Raw SQL is 1 byte–1 MiB per statement. Each successful write notifies the
+live queries of the tables it changed before its callback runs.
 
 ## Sync
 

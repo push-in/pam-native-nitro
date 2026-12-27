@@ -104,6 +104,23 @@ final class Query
     }
 
     /**
+     * Live query: delivers the rows now and again whenever a write made
+     * through Nitro (a model save or delete, a batch, a sync delta or raw SQL
+     * on the connection) commits a change to this model's table and the rows
+     * differ from the last delivery. Call dispose() on the returned handle, or
+     * pass it to Component::own(), to stop.
+     *
+     * Changes made outside Nitro (another process, a trigger) are not seen.
+     *
+     * @param Closure(list<Model>): void $callback
+     * @param Closure(string): void|null $failure receives native failures
+     */
+    public function watch(Closure $callback, ?Closure $failure = null): Watch
+    {
+        return new Watch($this->connection, $this, $callback, Bridge::failure($failure));
+    }
+
+    /**
      * @param Closure(?Model): void $callback
      * @param Closure(string): void|null $failure receives native failures
      */

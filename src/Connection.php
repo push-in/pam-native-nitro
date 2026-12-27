@@ -7,6 +7,7 @@ namespace Pam\Nitro;
 use Closure;
 use InvalidArgumentException;
 use Pam\Nitro\Internal\Bridge;
+use Pam\Nitro\Internal\InvalidationTracker;
 use Pam\Nitro\Internal\OversizedPayload;
 use Pam\Nitro\Internal\PagedReader;
 use Pam\Nitro\Internal\TransactionPlanner;
@@ -19,6 +20,9 @@ use Pam\Nitro\Internal\TransactionPlanner;
  * result is paged (see {@see PagedReader}). Native failures are delivered to
  * the optional $failure callback, or to {@see Nitro::onFailure()} when none
  * is given, and are never thrown from inside a module result callback.
+ *
+ * Every write that commits notifies the live queries ({@see Query::watch()})
+ * of the tables it changed, before its own callback runs.
  */
 final readonly class Connection
 {
@@ -41,13 +45,15 @@ final readonly class Connection
         ?Closure $failure = null,
     ): int {
         self::assertSql($sql);
+        $database = $this->database;
 
         return Bridge::send(
-            $this->database,
+            $database,
             'execute',
             $sql,
             Bridge::encode($arguments),
-            static function () use ($callback): void {
+            static function () use ($database, $sql, $callback): void {
+                InvalidationTracker::committed($database, [$sql]);
                 $callback?->__invoke();
             },
             Bridge::failure($failure),
@@ -104,12 +110,15 @@ final readonly class Connection
         $encoded = Bridge::encode($argumentSets);
         if (count($argumentSets) <= Bridge::MAX_ARGUMENT_SETS
             && Bridge::size($this->database, $sql, $encoded) <= Bridge::BUDGET) {
+            $database = $this->database;
+
             return Bridge::send(
-                $this->database,
+                $database,
                 'executeMany',
                 $sql,
                 $encoded,
-                static function () use ($callback): void {
+                static function () use ($database, $sql, $callback): void {
+                    InvalidationTracker::committed($database, [$sql]);
                     $callback?->__invoke();
                 },
                 Bridge::failure($failure),
@@ -158,8 +167,9 @@ final readonly class Connection
                 static fn (string $arguments): array => ['transaction', '', $arguments],
                 $plan['calls'],
             ),
-            static function () use ($token, $callback): void {
+            static function () use ($database, $statements, $token, $callback): void {
                 TransactionPlanner::release($token);
+                InvalidationTracker::committed($database, array_column($statements, 'sql'));
                 $callback?->__invoke();
             },
             static function (string $message) use ($database, $token, $cleanup, $failure): void {

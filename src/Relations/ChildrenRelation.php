@@ -6,7 +6,9 @@ namespace Pam\Nitro\Relations;
 
 use Closure;
 use Pam\Nitro\Model;
+use Pam\Nitro\Query;
 use Pam\Nitro\Schema\ModelSchema;
+use Pam\Nitro\Watch;
 
 final readonly class ChildrenRelation
 {
@@ -21,11 +23,24 @@ final readonly class ChildrenRelation
     /** @param Closure(list<Model>): void $callback */
     public function get(Closure $callback): int
     {
-        $schema = ModelSchema::for($this->parent::class);
-        $primary = $schema->primary->property;
+        return $this->query()->get($callback);
+    }
 
-        return $this->related::query()
-            ->where($this->foreignKey, $this->parent->{$primary})
-            ->get($callback);
+    /**
+     * Live list of the children, see {@see Query::watch()}.
+     *
+     * @param Closure(list<Model>): void $callback
+     * @param Closure(string): void|null $failure
+     */
+    public function watch(Closure $callback, ?Closure $failure = null): Watch
+    {
+        return $this->query()->watch($callback, $failure);
+    }
+
+    private function query(): Query
+    {
+        $primary = ModelSchema::for($this->parent::class)->primary->property;
+
+        return $this->related::query()->where($this->foreignKey, $this->parent->{$primary});
     }
 }
