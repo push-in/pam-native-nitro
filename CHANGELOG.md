@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- Live queries: `Query::watch(Closure $callback, ?Closure $failure = null)`
+  (and `ChildrenRelation::watch()`) deliver the rows now and again after each
+  committed Nitro write that changes them, like Room's `Flow` or Drift's
+  `watch()`. Every write through the connection (model saves and deletes,
+  batches, `saveMany()`, `replaceMany()`, sync deltas, raw `execute()`,
+  `executeMany()` and `transaction()`) marks the table it changed; only live
+  queries of that table run again, once per commit (none on rollback), with at
+  most one run in flight. Identical results are not delivered. Raw SQL whose
+  table cannot be read from the statement refreshes every live query of the
+  database. Changes made outside Nitro are not seen.
+- The returned `Watch` implements the PAM Native `Disposable` (`dispose()`,
+  or `Component::own()` to stop on unmount), so the minimum PAM Native is now
+  1.40 (`^1.40`, was `^0.8 || ^0.9 || ^0.10 || ^1.0`). Apps on an older core
+  keep resolving Nitro 0.5.5.
+
 ## 0.5.5 - 2026-12-02
 
 - Documentation links point to https://pamphp.com. No code changes.

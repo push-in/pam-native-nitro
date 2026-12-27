@@ -26,7 +26,7 @@ Inside a PAM Native project:
 pam composer require pushinbr/pam-native-nitro
 ```
 
-Nitro is plain PHP on top of the PAM Native core `SQLite` module: no plugin descriptor, no native code of its own, no permissions, no Info.plist keys and nothing to add to `pam-native.json`. Databases live in the app's private storage. It requires `pushinbr/pam-native` `^0.8 || ^0.9 || ^0.10 || ^1.0` and PHP 8.5.
+Nitro is plain PHP on top of the PAM Native core `SQLite` module: no plugin descriptor, no native code of its own, no permissions, no Info.plist keys and nothing to add to `pam-native.json`. Databases live in the app's private storage. It requires `pushinbr/pam-native` `^1.40` and PHP 8.5.
 
 New to PAM? Create a project with `pam init my-app --template native` and run it with `pam mobile dev` (see the [PAM Native overview](https://pamphp.com/native/overview/)), then come back here. Composer owns the manifest and the lockfile; `pam composer` runs it on PAM's verified PHP runtime. Remove it with `pam composer remove pushinbr/pam-native-nitro`.
 
@@ -93,7 +93,30 @@ Nitro::batch(function (Batch $batch) use ($chat, $messages, $draft): void {
 });
 ```
 
-Every native call is asynchronous and returns the module request id. Failures go to a `$failure` callback or `Nitro::onFailure()`; they are never thrown from native callbacks. Relations, `fetch()`, `replaceMany()`, the sync outbox, schema evolution and a real-app store are in the [guide](docs/guide.md).
+Every native call is asynchronous and returns the module request id. Failures go to a `$failure` callback or `Nitro::onFailure()`; they are never thrown from native callbacks. Relations, `fetch()`, `replaceMany()`, live queries, the sync outbox, schema evolution and a real-app store are in the [guide](docs/guide.md).
+
+### Live queries
+
+`watch()` delivers the rows now and again after every committed Nitro write that changes them. Dispose the handle on unmount:
+
+```php
+public function setup(string $chatId): void
+{
+    $this->messages = signal([]);
+    $live = Message::query()->where('chat_id', $chatId)->latest()->limit(50)
+        ->watch(fn (array $messages) => $this->messages->set($messages));
+    onUnmounted(fn () => $live->dispose());
+}
+```
+
+The handle is a PAM Native `Disposable`, so `$this->own($live)` works too. Relations have it as well: `$chat->messages->watch(...)`.
+
+- Every write made through Nitro marks the table it changed: model `save()`/`delete()`, `batch()`, `saveMany()`, `replaceMany()`, sync deltas and raw `execute()`/`executeMany()`/`transaction()` on the connection. Only live queries of that table run again; writes to other tables cost nothing.
+- A batch or transaction runs each live query once, after the commit. A rolled back one runs none.
+- At most one run per live query is in flight: writes that commit during a run queue one more run, not one per write.
+- A result identical to the last one (same rows, same order) is not delivered.
+- Raw SQL whose target table Nitro cannot read (a CTE, `PRAGMA`, a leading comment, several statements) runs every live query of the database again: one run too many, never stale rows.
+- Not seen: changes made outside Nitro (another process or database handle, the native side), rows a trigger writes to another table, and child rows a foreign key cascade (`ON DELETE CASCADE`, `SET NULL`) changes. Call `get()` again, or write through Nitro, for those.
 
 <a id="platform-support"></a>
 ## <picture><img src=".github/assets/icons/grid.svg" width="22" height="22" alt=""></picture> Platform support
@@ -102,7 +125,7 @@ Every native call is asynchronous and returns the module request id. Failures go
 | --- | --- | --- |
 | Android | API 24+ (Android 7) | Native SQLite through the PAM Native core module |
 | iOS | 15.0+ | Prepared statements reused natively with PAM Native 1.9.1+ |
-| PAM Native | `^0.8 \|\| ^0.9 \|\| ^0.10 \|\| ^1.0` | From `composer.json`; PHP 8.5+ |
+| PAM Native | `^1.40` | From `composer.json`; PHP 8.5+ |
 
 <a id="design"></a>
 ## <picture><img src=".github/assets/icons/layers.svg" width="22" height="22" alt=""></picture> Design
@@ -116,6 +139,7 @@ Every native call is asynchronous and returns the module request id. Failures go
   budget so it works on every supported core): large writes are staged and
   committed atomically, large results are paged.
 - Lazy models: no full-database hydration.
+- Live queries invalidated per table by Nitro's own writes, coalesced per commit.
 - Bounded, indexed, paginated queries.
 - Integer-backed enums for coded domain values.
 - Additive schema evolution without dropping cached rows.
@@ -132,7 +156,7 @@ persistent PHP runtime with fewer transport layers.
 Read the [architecture](docs/architecture.md) and
 [benchmark protocol](docs/benchmarks.md) before evaluating performance claims.
 
-PAM Native Nitro 0.5 supports PAM Native 0.8 through 1.x on PHP 8.5,
+PAM Native Nitro 0.5.6 supports PAM Native 1.40 or newer (0.5.5 and older: 0.8 through 1.x) on PHP 8.5,
 Android 7 (API 24) or newer and iOS 15 or newer.
 
 <a id="compatibility"></a>
@@ -140,6 +164,7 @@ Android 7 (API 24) or newer and iOS 15 or newer.
 
 | `pushinbr/pam-native-nitro` | `pushinbr/pam-native` | Notes |
 | --- | --- | --- |
+| 0.5.6 (unreleased) | `^1.40` | Live queries (`Query::watch()`); the handle implements the core `Disposable`, added in PAM Native 1.40 |
 | 0.5.2 | `^0.8 \|\| ^0.9 \|\| ^0.10 \|\| ^1.0` (tested with 1.14.x) | iOS reuses prepared statements with PAM Native 1.9.1+ |
 | 0.5.1 | same | Bridge-size-safe writes and paged reads, `$failure` callbacks |
 | 0.5.0 | same | Android API 26+, iOS 15+ |
