@@ -116,7 +116,7 @@ The handle is a PAM Native `Disposable`, so `$this->own($live)` works too. Relat
 - At most one run per live query is in flight: writes that commit during a run queue one more run, not one per write.
 - A result identical to the last one (same rows, same order) is not delivered.
 - Raw SQL whose target table Nitro cannot read (a CTE, `PRAGMA`, a leading comment, several statements) runs every live query of the database again: one run too many, never stale rows.
-- Not seen: changes made outside Nitro (another process or database handle, the native side) and rows a trigger writes to another table. Call `get()` again, or write through Nitro, for those.
+- Not seen: changes made outside Nitro (another process or database handle, the native side), rows a trigger writes to another table, and child rows a foreign key cascade (`ON DELETE CASCADE`, `SET NULL`) changes. Call `get()` again, or write through Nitro, for those.
 
 <a id="platform-support"></a>
 ## <picture><img src=".github/assets/icons/grid.svg" width="22" height="22" alt=""></picture> Platform support
