@@ -72,14 +72,23 @@ jobs:
         run: |
           test -n "${PACKAGIST_USERNAME}"
           test -n "${PACKAGIST_TOKEN}"
-          curl --proto '=https' --tlsv1.2 --fail --silent --show-error \
-            --retry 5 --retry-delay 2 --retry-all-errors \
-            --request POST \
-            --header 'Content-Type: application/json' \
-            --header "Authorization: Bearer ${PACKAGIST_USERNAME}:${PACKAGIST_TOKEN}" \
-            --header 'User-Agent: push-in/pam-native-nitro release automation' \
-            --data '{"repository":"https://github.com/push-in/pam-native-nitro"}' \
-            https://packagist.org/api/update-package
+          # The credentials travel in an Authorization header that curl reads
+          # from stdin (--config -): never in the URL nor in a process argument
+          # list, which any process of the runner can read (/proc/<pid>/cmdline).
+          # Backslashes and double quotes are escaped for curl's config syntax.
+          escape() {
+            local value=${1//\\/\\\\}
+            printf '%s' "${value//\"/\\\"}"
+          }
+          printf 'header = "Authorization: Bearer %s:%s"\n' \
+            "$(escape "${PACKAGIST_USERNAME}")" "$(escape "${PACKAGIST_TOKEN}")" |
+            curl --proto '=https' --tlsv1.2 --fail --silent --show-error --config - \
+              --retry 5 --retry-delay 2 --retry-all-errors \
+              --request POST \
+              --header 'Content-Type: application/json' \
+              --header 'User-Agent: push-in/pam-native-nitro release automation' \
+              --data '{"repository":"https://github.com/push-in/pam-native-nitro"}' \
+              https://packagist.org/api/update-package
 
       - name: Verify Packagist publication
         run: |
